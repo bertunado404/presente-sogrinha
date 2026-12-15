@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>eu te amo nycotina</title>
+<style>
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg: #0c0b10;
+    --verde: #4caf6a;
+    --texto: #b4b0c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #0c0b10; }
+  }
+  :root[data-theme="dark"] { --bg: #0c0b10; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; cursor: pointer;
+  }
+  #cena {
+    margin: 0; line-height: 1.05; letter-spacing: 0;
+    font-size: min(1.5vw, 1.4vh, 12px);
+    transition: opacity .6s;
+  }
+  /* dois tons de lilás, alternados entre as rosas, para dar para ver onde uma termina e a outra começa */
+  .a1 { color: #7c57c4; } .a2 { color: #b194f0; } .a3 { color: #e6d8ff; } .ad { color: #4f3190; }
+  .b1 { color: #9b5fd0; } .b2 { color: #c9a0f0; } .b3 { color: #f2e2ff; } .bd { color: #6a3a9a; }
+  .g  { color: var(--verde); }
+  /* flores pequenas: rosa mais claro que o das rosas */
+  .pk { color: #ffd9ea; } .pm { color: #ffb6d6; } .pd { color: #ff8cc0; }
+  /* brilhos em rosa bem clarinho */
+  .s1 { color: #ffe9f2; } .s2 { color: #ffd6e8; } .s3 { color: #c99bb6; }
+  .fita { color: #ffd0e6; } .nozinho { color: #b894ee; }
+  p { color: var(--texto); font-size: 16px; margin: 14px 12px 0; text-align: center; }
+</style>
+</head>
+<body>
+<pre id="cena" aria-label="Buquê de rosas lilás com flores pequenas em rosa claro, que desabrocha"></pre>
+<p>vc é a flor mais linda q eu ja vi</p>
+<script>
+(() => {
+  'use strict';
+  const W = 110, H = 58, DURACAO = 13;
+  const RAMP = " .:-=+*#%@";
+  const PI = Math.PI;
+  const cena = document.getElementById('cena');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => t * t * (3 - 2 * t);
+  const hash = (c, r) => { const s = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const dirChar = (dx, dy) => {
+    const n = Math.hypot(dx, dy) || 1;
+    return Math.abs(dx) < 0.35 * n ? '|' : Math.abs(dy) < 0.35 * n ? '-' : (dx * dy > 0 ? '\\' : '/');
+  };
+
+  // y é medido em "meias linhas": 2 unidades = 1 linha de texto; x em colunas.
+  const BASE = { x: 55, y: 106 };
+
+  // 11 rosas em cúpula, todas levemente inclinadas para cima (dá para ver o cálice embaixo da flor).
+  // S = tamanho · phi = giro · tilt = inclinação (menor = mais de lado)
+  const FL = [
+    [55, 19, 13,    0.05, 0.84], [33, 31, 12.5, -0.30, 0.78], [77, 31, 12.5, 0.30, 0.78],
+    [14, 48, 11,   -0.45, 0.72], [55, 46, 14,   -0.05, 0.80], [96, 48, 11,   0.45, 0.72],
+    [35, 62, 12.5, -0.25, 0.78], [75, 62, 12.5, 0.25, 0.78], [17, 76, 9.5, -0.45, 0.72],
+    [93, 76, 9.5,   0.45, 0.72], [55, 79, 11.5, 0.00, 0.82],
+  ].map(([x, y, S, phi, tilt], i) => ({ x, y, S, phi, tilt, start: 0.9 + i * 0.28, ph: i * 1.37, tone: i % 2 ? 'b' : 'a' }));
+
+  // flores pequenas (rosa mais claro que as rosas): boca-de-leão (hastes) e lilás (cachos), por trás das rosas
+  const FILL = [
+    { tipo: 'b', tx: 6,   ty: 24, start: 1.6 }, { tipo: 'b', tx: 104, ty: 24, start: 1.9 },
+    { tipo: 'b', tx: 38,  ty: 3,  start: 2.2 }, { tipo: 'b', tx: 72,  ty: 4,  start: 2.5 },
+    { tipo: 'l', tx: 2,   ty: 50, start: 1.8 }, { tipo: 'l', tx: 108, ty: 50, start: 2.1 },
+    { tipo: 'l', tx: 20,  ty: 9,  start: 2.4 }, { tipo: 'l', tx: 90,  ty: 9,  start: 2.7 },
+    { tipo: 'l', tx: 5,   ty: 74, start: 2.9 }, { tipo: 'l', tx: 105, ty: 74, start: 3.0 },
+    // as da frente: nascem num vão entre as rosas (ax, ay) e passam por cima de uma delas
+    { tipo: 'l', frente: true, ax: 45,  ay: 27, tx: 36,  ty: 40, start: 3.6 },
+    { tipo: 'b', frente: true, ax: 66,  ay: 26, tx: 78,  ty: 42, start: 3.9 },
+    { tipo: 'l', frente: true, ax: 24,  ay: 66, tx: 33,  ty: 54, start: 4.2 },
+    { tipo: 'b', frente: true, ax: 88,  ay: 64, tx: 78,  ty: 52, start: 4.5 },
+    { tipo: 'l', frente: true, ax: 43,  ay: 70, tx: 50,  ty: 58, start: 4.8 },
+    { tipo: 'b', frente: true, ax: 69,  ay: 72, tx: 62,  ty: 60, start: 5.1 },
+  ].map((f, i) => ({ ...f, id: i + 1 }));
+
+  // brilhos: posições fixas em volta do buquê
+  const BRILHOS = [];
+  for (let i = 0; i < 2000 && BRILHOS.length < 80; i++) {
+    const x = 1 + hash(i, 1) * (W - 2), y = 1 + hash(i, 2) * (H * 2 - 2);
+    let perto = false, dentro = false;
+    for (const f of FL) { const d = Math.hypot(x - f.x, y - f.y); if (d < f.S * 0.95) dentro = true; if (d < f.S + 12) perto = true; }
+    if (Math.hypot(x - BASE.x, y - BASE.y) < 18) perto = true;
+    if (perto && !dentro) BRILHOS.push({ x, y, ph: hash(i, 3) * 6.283, v: 1.2 + hash(i, 4) * 2 });
+  }
+
+  // cada flor é desenhada numa área própria, para poder abrir um espacinho escuro em volta dela
+  const OFFS = [[1,0],[2,0],[-1,0],[-2,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+  function novoLocal() {
+    const lch = new Array(W * H).fill(' '), lcl = new Array(W * H).fill(''), mask = new Uint8Array(W * H);
+    const put = (c, r, s, k) => { if (c >= 0 && c < W && r >= 0 && r < H && s !== ' ') { const i = r * W + c; lch[i] = s; lcl[i] = k; mask[i] = 1; } };
+    const line = (x0, y0, x1, y1, s, k) => {
+      const n = Math.ceil(Math.hypot(x1 - x0, (y1 - y0) / 2)) + 1;
+      for (let i = 0; i <= n; i++) { const q = i / n; put(Math.floor(x0 + (x1 - x0) * q), Math.floor((y0 + (y1 - y0) * q) / 2), s, k); }
+    };
+    return { lch, lcl, mask, put, line };
+  }
+  function fechar(loc, G) {
+    const { lch, lcl, mask } = loc, ring = new Uint8Array(W * H);
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      if (!mask[r * W + c]) continue;
+      for (const [oc, or] of OFFS) { const nc = c + oc, nr = r + or; if (nc >= 0 && nc < W && nr >= 0 && nr < H && !mask[nr * W + nc]) ring[nr * W + nc] = 1; }
+    }
+    for (let i = 0; i < W * H; i++) { if (ring[i]) { G.ch[i] = ' '; G.cl[i] = ''; } if (mask[i]) { G.ch[i] = lch[i]; G.cl[i] = lcl[i]; } }
+  }
+
+  // ---------- rosa ----------
+  const N = 5, NK = [3, 4, 5, 6, 7];
+  function rosa(f, t, G) {
+    const sg = ease(clamp((t - f.start + 0.2) / 0.6, 0, 1));
+    if (sg < 0.04) return;
+    const b = ease(clamp((t - f.start) / 3, 0, 1));
+    const R = 5 * sg + (f.S - 5) * b;
+    const phi = f.phi + 0.06 * Math.sin(t * 1.1 + f.ph), cp = Math.cos(phi), sp = Math.sin(phi);
+    const tilt = f.tilt + 1.0 * Math.pow(1 - b, 1.5);             // botão alongado -> flor inclinada para cima
+    const amp = 0.03 + 0.09 * b, cx = f.x, cy = f.y, T = f.tone;
+    const loc = novoLocal(), { put, line } = loc;
+    const toScreen = (lx, ly) => [cx + lx * cp - ly * tilt * sp, cy + lx * sp + ly * tilt * cp];
+    const ob = []; for (let k = 0; k < N; k++) ob.push(ease(clamp(b * 1.8 - (N - 1 - k) * 0.2, 0, 1)));
+    const dCup = 0.8 * R * clamp(b * 1.4, 0, 1);                  // o cálice aparece embaixo da flor
+    const Rc = R * 0.95 * (0.7 + 0.3 * ob[N - 1]);
+
+    // sépalas verdes pendendo do cálice
+    const sepa = clamp((b - 0.3) / 0.5, 0, 1);
+    if (sepa > 0) {
+      const yb = dCup / tilt + Rc;
+      for (const [lx, len] of [[-4, 8], [4, 8], [-1.5, 4], [1.5, 4]]) {
+        const sgn = lx < 0 ? -1 : 1;
+        const [x0, y0] = toScreen(lx, yb - 3), [x1, y1] = toScreen(lx + sgn * len * sepa * 0.8, yb - 3 + (len + 3) * sepa);
+        line(x0, y0, x1, y1, dirChar(x1 - x0, y1 - y0), 'g');
+      }
+    }
+
+    const Rb = R * 1.2 + dCup + 14;
+    const c0 = Math.max(0, Math.floor(cx - Rb)), c1 = Math.min(W - 1, Math.ceil(cx + Rb));
+    const r0 = Math.max(0, Math.floor((cy - Rb) / 2)), r1 = Math.min(H - 1, Math.ceil((cy + Rb) / 2));
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        const px = col + 0.5, y = row * 2 + 1, dx = px - cx, dyu = y - cy;
+        const ux = dx * cp + dyu * sp, uy = (-dx * sp + dyu * cp) / tilt;
+
+        // parte de baixo das pétalas externas, vista de frente (o cálice), com dobras
+        {
+          const dcy = uy - dCup / tilt, rc = Math.hypot(ux, dcy), thc = Math.atan2(dcy, ux);
+          const edge = Rc * (1 + 0.07 * Math.cos(5 * thc + 0.5));
+          if (rc < edge) {
+            if (Math.sin(9 * thc) > 0.78) put(col, row, '|', T + 'd');
+            else {
+              const val = clamp(0.3 + 0.35 * (rc / edge) + 0.25 * (uy * tilt) / (R * 1.4), 0, 1);
+              put(col, row, RAMP[Math.floor(val * (RAMP.length - 1))], T + '1');
+            }
+          }
+        }
+        // topo da flor: camadas de pétalas em espiral
+        {
+          const r = Math.hypot(ux, uy), th = Math.atan2(uy, ux);
+          let layer = -1, rsel = 0;
+          for (let k = N - 1; k >= 0; k--) {
+            const rk = R * (k + 1) / N * (0.7 + 0.3 * ob[k]) * (1 + amp * Math.cos(NK[k] * th + k * 1.3));
+            if (r < rk) { layer = k; rsel = rk; }
+          }
+          if (layer >= 0) {
+            const ur = r / rsel, inner = layer / (layer + 1), tt = clamp((ur - inner) / (1 - inner), 0, 1);
+            if (layer === 0 && ur < 0.6) put(col, row, (0.5 + 0.5 * Math.sin(3 * th + 9 * ur)) > 0.6 ? ';' : ':', T + 'd');
+            else if (tt > 0.84) put(col, row, Math.abs(dyu) > Math.abs(dx) * 1.2 ? '-' : dx > 0 ? ')' : '(', T + '3');
+            else { const val = 0.3 + 0.6 * tt; put(col, row, RAMP[Math.floor(val * (RAMP.length - 1))], tt < 0.38 ? T + '1' : T + '2'); }
+          }
+        }
+      }
+    }
+    fechar(loc, G);
+  }
+
+  // ---------- flores pequenas ----------
+  function haste(f) {
+    const x0 = f.frente ? f.ax : BASE.x, y0 = f.frente ? f.ay : BASE.y;
+    const cx = (x0 + f.tx) / 2 + (f.frente ? (f.tx - f.ax) * 0.18 : (f.tx - 55) * 0.12), cy = (y0 + f.ty) / 2 - (f.frente ? 0 : 8);
+    return u => [(1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * f.tx, (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * f.ty];
+  }
+  function taloFrente(put, P, fim) {                 // pedacinho de haste verde das flores da frente
+    for (let i = 0; i < 30; i++) {
+      const a = P(i / 30 * fim), c = P((i + 1) / 30 * fim);
+      put(Math.floor(a[0]), Math.floor(a[1] / 2), dirChar(c[0] - a[0], c[1] - a[1]), 'g');
+    }
+  }
+  function drawHastes(G, gs) {
+    for (const f of FILL) {
+      if (f.frente) continue;
+      const P = haste(f), fim = ease(clamp(gs, 0, 1));
+      for (let i = 0; i < 40; i++) {
+        const a = P(i / 40 * fim), c = P((i + 1) / 40 * fim), ch = dirChar(c[0] - a[0], c[1] - a[1]);
+        const col = Math.floor(a[0]), row = Math.floor(a[1] / 2);
+        if (col >= 0 && col < W && row >= 0 && row < H) { G.ch[row * W + col] = ch; G.cl[row * W + col] = 'g'; }
+      }
+    }
+  }
+  function bocaDeLeao(f, t, G) {
+    const b = ease(clamp((t - f.start) / 3, 0, 1)), P = haste(f);
+    if (b <= 0.02) return;
+    const loc = novoLocal(), { put } = loc, N8 = 8, flores = [];
+    if (f.frente) taloFrente(put, P, b);
+    for (let i = 0; i < N8; i++) {
+      const u0 = f.frente ? 0.14 : 0.5, u = u0 + (0.97 - u0) * i / (N8 - 1), ab = clamp(b * 1.6 - i * 0.12, 0, 1);
+      if (ab <= 0.02) continue;
+      const [x, y] = P(u), [x2, y2] = P(Math.min(1, u + 0.02)), ang = Math.atan2(y2 - y, x2 - x);
+      const lado = i % 2 ? 1 : -1, s = lerp(7, 3.4, i / (N8 - 1)) * ab;
+      flores.push({ x: x + Math.cos(ang + lado * PI / 2) * s * 0.5, y: y + Math.sin(ang + lado * PI / 2) * s * 0.5, s, ang: ang + lado * 0.9 });
+    }
+    for (const o of flores) {
+      const rx = o.s * 0.66, ry = o.s * 0.46, ca = Math.cos(o.ang), sa = Math.sin(o.ang), R = Math.ceil(rx) + 1;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        const X = o.x + dx, Y = o.y + dy, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+        const e = (u * u) / (rx * rx) + (v * v) / (ry * ry);
+        if (e < 1) put(Math.floor(X), Math.floor(Y / 2), e > 0.62 ? '@' : e > 0.2 ? '%' : '#', e > 0.62 ? 'pk' : e > 0.2 ? 'pm' : 'pd');
+      }
+      put(Math.floor(o.x + Math.cos(o.ang - PI / 2) * o.s * 0.3), Math.floor((o.y + Math.sin(o.ang - PI / 2) * o.s * 0.3) / 2), '@', 'pk');
+    }
+    const [tx, ty] = P(1); put(Math.floor(tx), Math.floor(ty / 2), '@', 'pk'); put(Math.floor(tx), Math.floor(ty / 2) - 1, '*', 'pk');
+    fechar(loc, G);
+  }
+  function lilas(f, t, G) {
+    const b = ease(clamp((t - f.start) / 3, 0, 1)), P = haste(f);
+    if (b <= 0.02) return;
+    const loc = novoLocal(), { put } = loc;
+    if (f.frente) taloFrente(put, P, b);
+    const [ax, ay] = P(f.frente ? 0.5 : 0.7), [tx, ty] = P(1);
+    const len = Math.hypot(tx - ax, ty - ay), dx = (tx - ax) / len, dy = (ty - ay) / len, nx = -dy, ny = dx;
+    for (let i = 0; i < 36; i++) {
+      const u = (i + 0.5) / 36, h1 = hash(i, f.id), h2 = hash(f.id, i + 11);
+      if (u > b * 1.25) continue;
+      const larg = 6.5 * (1 - u * 0.7), perp = (h1 - 0.5) * 2 * larg;
+      const x = ax + dx * u * len + nx * perp, y = ay + dy * u * len + ny * perp;
+      const c = Math.floor(x), r = Math.floor(y / 2);
+      put(c, r, '@', h2 > 0.5 ? 'pk' : 'pm');
+      if (h2 > 0.35) { put(c - 1, r, '+', 'pm'); put(c + 1, r, '+', 'pm'); }
+      if (h2 > 0.8) put(c, r - 1, ':', 'pm');
+    }
+    fechar(loc, G);
+  }
+
+  // ---------- cena ----------
+  function render(t) {
+    const G = { ch: new Array(W * H).fill(' '), cl: new Array(W * H).fill('') };
+    const gs = clamp(t / 1.1, 0, 1), gse = ease(gs);
+
+    drawHastes(G, gs);
+    // caules das rosas: saem da base e se abrem em leque
+    for (const f of FL) {
+      const ex = lerp(BASE.x, f.x, gse), ey = lerp(BASE.y, f.y, gse), c = dirChar(f.x - BASE.x, f.y - BASE.y);
+      const n = Math.ceil(Math.hypot(ex - BASE.x, (ey - BASE.y) / 2)) + 1;
+      for (let i = 0; i <= n; i++) {
+        const q = i / n, col = Math.floor(BASE.x + (ex - BASE.x) * q), row = Math.floor((BASE.y + (ey - BASE.y) * q) / 2);
+        for (const o of [0, 1]) if (col + o >= 0 && col + o < W && row >= 0 && row < H) { G.ch[row * W + col + o] = c; G.cl[row * W + col + o] = 'g'; }
+      }
+    }
+    for (const f of FILL) if (!f.frente) (f.tipo === 'b' ? bocaDeLeao : lilas)(f, t, G);     // por trás das rosas
+    for (const f of FL) rosa(f, t, G);
+    for (const f of FILL) if (f.frente) (f.tipo === 'b' ? bocaDeLeao : lilas)(f, t, G);      // por cima das rosas, para dar profundidade
+
+    // laço
+    if (gs > 0.9) {
+      const put = (c, r, s, k) => { if (c >= 0 && c < W && r >= 0 && r < H) { G.ch[r * W + c] = s; G.cl[r * W + c] = k; } };
+      const rr = 50;
+      for (let c = 49; c <= 61; c++) put(c, rr, '=', 'fita');
+      put(55, rr, '@', 'nozinho'); put(52, rr - 1, '(', 'fita'); put(58, rr - 1, ')', 'fita');
+      put(52, rr + 1, '/', 'fita'); put(58, rr + 1, '\\', 'fita'); put(51, rr + 2, '/', 'fita'); put(59, rr + 2, '\\', 'fita');
+    }
+
+    // brilhos em rosa bem clarinho, só onde não há desenho
+    const aparece = clamp((t - 1.2) / 1.5, 0, 1);
+    for (const s of BRILHOS) {
+      const c = Math.floor(s.x), r = Math.floor(s.y / 2);
+      if (G.ch[r * W + c] !== ' ') continue;
+      const br = aparece * (0.5 + 0.5 * Math.sin(t * s.v + s.ph));
+      if (br > 0.8) { G.ch[r * W + c] = '*'; G.cl[r * W + c] = 's1'; }
+      else if (br > 0.55) { G.ch[r * W + c] = '+'; G.cl[r * W + c] = 's2'; }
+      else if (br > 0.3) { G.ch[r * W + c] = '.'; G.cl[r * W + c] = 's3'; }
+    }
+
+    let html = '';
+    for (let row = 0; row < H; row++) {
+      let classe = '', buf = '';
+      for (let col = 0; col < W; col++) {
+        const k = G.cl[row * W + col];
+        if (k !== classe) { if (buf) html += classe ? `<span class="${classe}">${buf}</span>` : buf; buf = ''; classe = k; }
+        buf += G.ch[row * W + col];
+      }
+      if (buf) html += classe ? `<span class="${classe}">${buf}</span>` : buf;
+      html += '\n';
+    }
+    cena.innerHTML = html.replace(/&/g, '&amp;').replace(/<span class="(\w+)">([^<]*)<\/span>/g, (m, c, tx) => m).replace(/&amp;(?!amp;)/g, '&amp;');
+  }
+
+  let t0 = performance.now(), last = 0;
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) t0 = performance.now() - +q.get('t') * 1000;
+  document.body.addEventListener('pointerdown', () => { t0 = performance.now(); });
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (now - last < 33) return;
+    last = now;
+    const t = ((now - t0) / 1000) % DURACAO;
+    cena.style.opacity = t < 0.4 ? t / 0.4 : t > DURACAO - 0.8 ? (DURACAO - t) / 0.8 : 1;
+    render(t);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
